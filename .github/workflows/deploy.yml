@@ -1,0 +1,81 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches:
+      - final
+
+jobs:
+  build:
+    name: Build Flutter APKs
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          channel: stable
+          cache: true
+
+      - name: Create .env
+        working-directory: livekitapp
+        run: |
+          echo "API_BASE_URL=${{ secrets.API_BASE_URL }}" > .env
+
+      - name: Create google-services.json
+        working-directory: livekitapp
+        run: |
+          echo '${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}' > android/app/google-services.json
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            livekitapp/android/.gradle
+          key: gradle-${{ runner.os }}-${{ hashFiles('livekitapp/android/**/*.gradle*', 'livekitapp/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Get Flutter dependencies
+        working-directory: livekitapp
+        run: flutter pub get
+
+      - name: Analyze Flutter project
+        working-directory: livekitapp
+        run: flutter analyze --no-fatal-warnings --no-fatal-infos
+
+      - name: Build user APK
+        working-directory: livekitapp
+        env:
+          GRADLE_OPTS: -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false
+        run: flutter build apk --release --flavor user -t lib/main_user.dart
+
+      - name: Upload user APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: user-apk
+          path: livekitapp/build/app/outputs/flutter-apk/app-user-release.apk
+
+      - name: Build listener APK
+        working-directory: livekitapp
+        env:
+          GRADLE_OPTS: -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false
+        run: flutter build apk --release --flavor listener -t lib/main_listener.dart
+
+      - name: Upload listener APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: listener-apk
+          path: livekitapp/build/app/outputs/flutter-apk/app-listener-release.apk

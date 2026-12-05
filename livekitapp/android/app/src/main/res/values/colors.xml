@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="incoming_call_background">#0E1210</color>
+    <color name="incoming_call_subtitle">#B9C0CC</color>
+    <color name="incoming_call_avatar">#1C211E</color>
+    <color name="incoming_call_accept">#16A34A</color>
+    <color name="incoming_call_decline">#E53950</color>
+	<color name="ic_launcher_background">#FFFFFF</color>
+	<color name="splash_background">#FFFFFF</color>
+</resources>

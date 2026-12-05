@@ -1,0 +1,13 @@
+firebase.json
+recordings/
+voice_notes/
+__pycache__/
+.stfolder/
+.env
+app/venv/
+admin_panel/config.js
+profile_photos/
+ringtones/
+gift_icons/
+special_offers/
+*.bak

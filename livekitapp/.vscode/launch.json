@@ -1,0 +1,59 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        // {
+        //     "name": "User App 2",
+        //     "type": "dart",
+        //     "request": "launch",
+        //     "program": "lib/main_user.dart",
+        //     "deviceId": "192.168.137.41:38469",
+        //     "args": [
+        //         "--flavor",
+        //         "user"
+        //     ]
+        // },
+        {
+            "name": "User App",
+            "type": "dart",
+            "request": "launch",
+            "program": "lib/main_user.dart",
+            "deviceId": "RZGL71BXT9J",
+            "args": [
+                "--flavor",
+                "user"
+            ]
+        },
+        // {
+        //     "name": "User App",
+        //     "type": "dart",
+        //     "request": "launch  ",
+        //     "program": "lib/main_user.dart",
+        //     "deviceId": "ZY322M9MNH",
+        //     "args": [
+        //         "--flavor",
+        //         "user"
+        //     ]
+        // },
+        {
+            "name": "Listener App",
+            "type": "dart",
+            "request": "launch",
+            "program": "lib/main_listener.dart",
+            "deviceId": "1A081FDEE005FT",
+            "args": [
+                "--flavor",
+                "listener"
+            ]
+        }
+    ],
+    "compounds": [
+        {
+            "name": "Run on all Phones",
+            "configurations": [
+                "User App",
+                "Listener App",
+                // "User App 2"
+            ]
+        }
+    ]
+}
