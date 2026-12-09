@@ -1,7 +1,7 @@
 import re
 
 from pydantic import BaseModel, field_validator
-from typing import Optional
+from typing import Any, Optional
 from datetime import datetime
 
 from app.utils.phone import normalize_indian_phone
@@ -493,6 +493,8 @@ class ListenerCreate(BaseModel):
     phone: str
     password: str
     gender: Optional[str] = None
+    # Validated in the admin create_listener handler so the admin panel gets a plain 400 message (0-100, max 2 decimals).
+    commission_rate: Optional[Any] = None
     confirm_reserved_username: bool = False
 
     @field_validator("gender")

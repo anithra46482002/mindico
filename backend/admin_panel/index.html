@@ -2975,6 +2975,10 @@
       <h2>Register Listener</h2>
       <input id="name" placeholder="Name">
       <input id="phone" placeholder="Phone">
+      <div class="pw-field">
+        <input id="listenerCommission" placeholder="Commission Rate (%)" aria-label="Commission Rate (%)" type="number" inputmode="decimal" min="0" max="100" step="0.01" style="padding-right:56px">
+        <span aria-hidden="true" style="position:absolute;right:32px;top:50%;transform:translateY(-50%);color:var(--slate);pointer-events:none">%</span>
+      </div>
       <select id="listenerGender" style="width:100%">
         <option value="">Select gender</option>
         <option value="male">Male</option>
@@ -5090,7 +5094,16 @@
       const phone = document.getElementById('phone').value.trim();
       const password = document.getElementById('password').value;
       const gender = document.getElementById('listenerGender').value;
+      const commissionEl = document.getElementById('listenerCommission');
+      const commissionText = commissionEl.value.trim();
       if (!name || !phone || !password) { setMsg('Please fill in all fields.', false); return; }
+      // Commission rate (%): required, 0-100, at most 2 decimals. Caught again server-side.
+      if (commissionEl.validity && commissionEl.validity.badInput) { setMsg('Commission rate must be a number between 0 and 100.', false); return; }
+      if (commissionText === '') { setMsg('Please enter the commission rate (0 to 100).', false); return; }
+      const commissionRate = Number(commissionText);
+      if (!Number.isFinite(commissionRate)) { setMsg('Commission rate must be a number between 0 and 100.', false); return; }
+      if (commissionRate < 0 || commissionRate > 100) { setMsg('Commission rate must be between 0 and 100.', false); return; }
+      if (!/^\d+(\.\d{1,2})?$/.test(commissionText)) { setMsg('Enter the commission rate as a plain number with at most 2 decimal places (e.g. 12.5).', false); return; }
       if (!gender) { setMsg('Please select the listener gender.', false); return; }
 
       // Caught again server-side; this is just so the admin does not wait for
@@ -5104,13 +5117,14 @@
       try {
         const res = await fetch(API_URL + '/admin/listeners', {
           method: 'POST', headers: authHeaders(true),
-          body: JSON.stringify({ name, phone, password, gender })
+          body: JSON.stringify({ name, phone, password, gender, commission_rate: commissionRate })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'Failed');
         setMsg('✓ Listener created: ' + data.name, true);
         document.getElementById('name').value = '';
         document.getElementById('phone').value = '';
+        document.getElementById('listenerCommission').value = '';
         document.getElementById('password').value = '';
         document.getElementById('listenerGender').value = '';
         loadPeople();
@@ -6852,6 +6866,7 @@
             <h3>${escapeHtml(p.name)} <span class="badge badge-role">${roleLabel}</span> <span class="badge ${p.raw.is_online ? 'badge-yes' : 'badge-no'}">${p.raw.is_online ? 'Online' : 'Offline'}</span></h3>
             ${p.type === 'user' ? personHandle(p.raw) : ''}
             <div class="person-sub">${p.contact || escapeHtml(p.phone || '')}</div>
+            ${p.type === 'listener' ? `<div class="person-sub">Commission Rate: ${p.raw.commission_rate != null ? escapeHtml(String(p.raw.commission_rate)) + '%' : 'Not set'}</div>` : ''}
           </div>
           <div class="other-person-picker">
             <label>${p.type === 'user' ? 'Listener' : 'User'}</label>

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Date, ForeignKey, Text, Float
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Date, ForeignKey, Text, Float, Numeric
 
 from sqlalchemy.sql import func
 from app.core.database import Base
@@ -75,6 +75,8 @@ class Listener(Base):
     badge_tag_id = Column(Integer, ForeignKey("listener_badge_tags.id"), nullable=True)
     gender = Column(String, nullable=True)
     upi_id = Column(String, nullable=True)
+    # Admin-entered commission percentage (0-100, 2 decimals). NULL for listeners registered before this field existed.
+    commission_rate = Column(Numeric(5, 2), nullable=True)
     video_call_enabled = Column(Boolean, default=True, nullable=False, server_default="1")
     video_call_disabled_by_admin = Column(Boolean, default=False, nullable=False, server_default="0")
     created_at = Column(DateTime(timezone=True), server_default=func.now())

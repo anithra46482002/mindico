@@ -2,6 +2,7 @@ import json
 import os
 import uuid
 import asyncio
+from decimal import Decimal, InvalidOperation
 from typing import Optional
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Header, WebSocket, WebSocketDisconnect, Query, UploadFile, File
@@ -153,6 +154,27 @@ def _reserved_username_warning(db: Session, name: str) -> Optional[dict]:
     }
 
 
+def _parse_commission_rate(raw) -> Decimal:
+    """Listener commission percentage entered by the admin: required, 0-100 inclusive, at most 2 decimal places."""
+    invalid = HTTPException(status_code=400, detail="Commission rate must be a number between 0 and 100")
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        raise HTTPException(status_code=400, detail="Commission rate is required")
+    if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
+        raise invalid
+    try:
+        value = Decimal(str(raw).strip())
+    except InvalidOperation:
+        raise invalid
+    if not value.is_finite():
+        raise invalid
+    if value < 0 or value > 100:
+        raise HTTPException(status_code=400, detail="Commission rate must be between 0 and 100")
+    quantized = value.quantize(Decimal("0.01"))
+    if value != quantized:
+        raise HTTPException(status_code=400, detail="Commission rate can have at most 2 decimal places")
+    return quantized
+
+
 @router.post("/listeners")
 def create_listener(payload: ListenerCreate, db: Session = Depends(get_db), _=Depends(verify_admin)):
     name = (payload.name or "").strip()
@@ -169,6 +191,8 @@ def create_listener(payload: ListenerCreate, db: Session = Depends(get_db), _=De
     if payload.gender not in ("male", "female"):
         raise HTTPException(status_code=400, detail="Gender is required")
 
+    commission_rate = _parse_commission_rate(payload.commission_rate)
+
     _assert_listener_name_available(db, name)
 
     if not payload.confirm_reserved_username:
@@ -181,6 +205,7 @@ def create_listener(payload: ListenerCreate, db: Session = Depends(get_db), _=De
         phone=phone,
         password_hash=hash_password(payload.password),
         gender=payload.gender,
+        commission_rate=commission_rate,
     )
     db.add(listener)
     try:
@@ -190,7 +215,7 @@ def create_listener(payload: ListenerCreate, db: Session = Depends(get_db), _=De
         db.rollback()
         raise HTTPException(status_code=400, detail="Phone already registered")
     db.refresh(listener)
-    return {"id": listener.id, "name": listener.name, "phone": listener.phone}
+    return {"id": listener.id, "name": listener.name, "phone": listener.phone, "commission_rate": float(listener.commission_rate)}
 
 @router.get("/listeners")
 def list_listeners(skip: int = Query(0, ge=0), limit: Optional[int] = Query(None, ge=1, le=5000), db: Session = Depends(get_db), _=Depends(verify_admin)):
@@ -203,7 +228,7 @@ def list_listeners(skip: int = Query(0, ge=0), limit: Optional[int] = Query(None
     if tag_ids:
         for t in db.query(ListenerBadgeTag).filter(ListenerBadgeTag.id.in_(tag_ids)).all():
             tags_by_id[t.id] = {"id": t.id, "name": t.name, "color": t.color}
-    result = [{"id": l.id, "name": l.name, "phone": l.phone, "is_active": l.is_active, "is_online": manager.is_listener_online(l.id), "visible_to_users": l.effective_online, "is_logged_in": bool(l.is_logged_in), "status_on": bool(l.is_online) and not bool(l.admin_forced_offline), "admin_forced_offline": bool(l.admin_forced_offline), "about": l.about, "tags": l.tags, "languages": l.languages, "photo_url": l.photo_url, "age": l.age, "occupation": l.occupation, "gender": l.gender, "badge_tag": tags_by_id.get(l.badge_tag_id), "video_call_disabled_by_admin": bool(l.video_call_disabled_by_admin)} for l in listeners]
+    result = [{"id": l.id, "name": l.name, "phone": l.phone, "is_active": l.is_active, "is_online": manager.is_listener_online(l.id), "visible_to_users": l.effective_online, "is_logged_in": bool(l.is_logged_in), "status_on": bool(l.is_online) and not bool(l.admin_forced_offline), "admin_forced_offline": bool(l.admin_forced_offline), "about": l.about, "tags": l.tags, "languages": l.languages, "photo_url": l.photo_url, "age": l.age, "occupation": l.occupation, "gender": l.gender, "badge_tag": tags_by_id.get(l.badge_tag_id), "video_call_disabled_by_admin": bool(l.video_call_disabled_by_admin), "commission_rate": (float(l.commission_rate) if l.commission_rate is not None else None)} for l in listeners]
     result.sort(key=lambda x: not x["is_online"])
     return result
 
